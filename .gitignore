@@ -10,3 +10,5 @@ customer-account-graphql-env.d.ts
 
 .shopify
 tsconfig.tsbuildinfo
+studio/node_modules/
+studio/dist/

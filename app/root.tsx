@@ -5,7 +5,7 @@ import {
   withStorefrontRateLimit,
 } from "@shopify/hydrogen";
 import { LocaleProvider, ShopifyScripts } from "@shopify/hydrogen/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -13,6 +13,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
   useNavigate,
   useRouteLoaderData,
 } from "react-router";
@@ -133,10 +134,16 @@ export function Layout({ children }: { children: ReactNode }) {
             routes={routeTemplates}
           />
         ) : null}
+        <meta name="theme-color" content="#F6EEE3" />
         <Meta />
         <Links />
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_LD) }}
+        />
       </head>
-      <body className="bg-surface text-on-surface font-body flex min-h-svh flex-col antialiased">
+      <body className="flex min-h-svh flex-col">
         <a
           href="#main-content"
           className="focus-visible:bg-interactive focus-visible:text-interactive-text sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:start-4 focus-visible:top-4 focus-visible:z-50 focus-visible:rounded focus-visible:px-4 focus-visible:py-2"
@@ -161,6 +168,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
     // definition in `lib/shop.ts` serves more than one locale.
     <LocaleProvider locale={loaderData.locale}>
       <CartProvider initialData={cartRoute?.cartData}>
+        <NightMode />
         <PageViewedTracker />
         <CartAnalyticsTracker />
         <AnnouncementBar />
@@ -172,6 +180,26 @@ export default function App({ loaderData }: Route.ComponentProps) {
       </CartProvider>
     </LocaleProvider>
   );
+}
+
+const ORGANIZATION_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Handsel House",
+  url: "https://www.handselhouse.com",
+  logo: "https://www.handselhouse.com/img/logo-teal.png",
+  slogan: "Meaningful gifts for people who already have everything",
+  founder: { "@type": "Person", name: "Sam Page", url: "https://www.sam-page.com" },
+};
+
+/** Paper for choosing, deep teal for giving: pages about giving turn to evening. */
+const NIGHT_PATHS = new Set(["/gifting", "/cart"]);
+function NightMode() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.body.classList.toggle("night", NIGHT_PATHS.has(pathname));
+  }, [pathname]);
+  return null;
 }
 
 const STATUS_COPY: Partial<Record<number, { message: string; details: string }>> = {
@@ -197,7 +225,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="max-w-page px-margin mx-auto w-full flex-1 py-12"
+      className="wrap sec w-full flex-1"
     >
       <h1 className="type-display text-on-surface">{message}</h1>
       <p className="text-on-surface-secondary mt-4">{details}</p>

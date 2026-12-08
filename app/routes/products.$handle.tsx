@@ -12,12 +12,22 @@ import { ProductView, ShopPayButton } from "@shopify/hydrogen/react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
-import { ProductCard, PRODUCT_CARD_FRAGMENT } from "~/components/ProductCard";
+import { GiftTile } from "~/components/hh/GiftTile";
+import { Signature } from "~/components/hh/Signature";
+import { StoryNote } from "~/components/hh/StoryNote";
+import { PRODUCT_CARD_FRAGMENT } from "~/components/ProductCard";
+import { GIFT_WRAP_HANDLE } from "~/content/site";
 import { openCartDrawer } from "~/lib/cart-drawer";
+import { envContext } from "~/lib/env";
 import { formatPrice, salePercent } from "~/lib/money";
 import { ProductProvider, useProductForm } from "~/lib/product";
+import {
+  getProductSummaries,
+  PRODUCT_STORY_QUERY,
+  sanityFetch,
+  type ProductStory,
+} from "~/lib/sanity";
 import { storefrontClientContext } from "~/lib/storefront";
-import { formatPageTitle, getShopNameFromRootMatch } from "~/lib/storefront-shop";
 
 import type { Route } from "./+types/products.$handle";
 
@@ -59,6 +69,7 @@ const PRODUCT_QUERY = gql(
     query ProductPage(
       $handle: String!
       $selectedOptions: [SelectedOptionInput!]!
+      $giftWrapHandle: String!
       $country: CountryCode
       $language: LanguageCode
     ) @inContext(country: $country, language: $language) {
@@ -130,9 +141,22 @@ const PRODUCT_QUERY = gql(
           ...ProductVariantFields
         }
       }
-      products(first: 5) {
+      products(first: 8) {
         nodes {
           ...ProductCard
+          vendor
+        }
+      }
+      giftWrap: product(handle: $giftWrapHandle) {
+        variants(first: 1) {
+          nodes {
+            id
+            availableForSale
+            price {
+              amount
+              currencyCode
+            }
+          }
         }
       }
     }
@@ -140,14 +164,13 @@ const PRODUCT_QUERY = gql(
   [PRODUCT_VARIANT_FRAGMENT, PRODUCT_CARD_FRAGMENT],
 );
 
-export function meta({ matches }: Route.MetaArgs) {
-  const shopName = getShopNameFromRootMatch(matches[0]);
+export function meta({ loaderData: data }: Route.MetaArgs) {
+  if (!data) return [{ title: "Handsel House" }];
+  const { product, story } = data;
+  const maker = story?.maker?.name ?? product.vendor;
   return [
-    { title: formatPageTitle("Product", shopName) },
-    {
-      name: "description",
-      content: `Shop the ${shopName} product detail page.`,
-    },
+    { title: `${product.title}${maker ? ` by ${maker}` : ""} | Handsel House` },
+    { name: "description", content: story?.sub ?? product.description.slice(0, 160) },
   ];
 }
 
@@ -160,24 +183,39 @@ export const loader = withStorefrontRateLimit(
     const selectedOptions = getSelectedProductOptions({
       searchParams: url.searchParams,
     });
-    const { data } = await storefrontClient.graphql(PRODUCT_QUERY, {
-      variables: { handle, selectedOptions },
-    });
+    const env = context.get(envContext);
+    const [{ data }, story] = await Promise.all([
+      storefrontClient.graphql(PRODUCT_QUERY, {
+        variables: { handle, selectedOptions, giftWrapHandle: GIFT_WRAP_HANDLE },
+      }),
+      sanityFetch<ProductStory | null>(env, PRODUCT_STORY_QUERY, { handle }, null),
+    ]);
 
-    if (!data?.product) throw new Response("Not Found", { status: 404 });
+    if (!data?.product || handle === GIFT_WRAP_HANDLE) {
+      throw new Response("Not Found", { status: 404 });
+    }
+
+    const relatedProducts = data.products.nodes
+      .filter((product) => product.handle !== handle && product.handle !== GIFT_WRAP_HANDLE)
+      .slice(0, 3);
+    const relatedSummaries = await getProductSummaries(
+      env,
+      relatedProducts.map((p) => p.handle),
+    );
+    const wrap = data.giftWrap?.variants.nodes[0];
 
     return {
       product: data.product,
-      relatedProducts: data.products.nodes
-        .filter((product) => product.handle !== data.product?.handle)
-        .slice(0, 4),
+      story,
+      giftWrap: wrap?.availableForSale ? { id: wrap.id, price: wrap.price } : null,
+      relatedProducts,
+      relatedSummaries,
     };
   },
 );
 
 type ProductData = Route.ComponentProps["loaderData"]["product"];
 type ProductVariant = NonNullable<ProductData["selectedOrFirstAvailableVariant"]>;
-type RelatedProduct = Route.ComponentProps["loaderData"]["relatedProducts"][number];
 
 type ProductImage = {
   id?: string | null;
@@ -622,36 +660,104 @@ function QuantitySelector({
   );
 }
 
+type GiftWrap = Route.ComponentProps["loaderData"]["giftWrap"];
+
+const GIFT_MESSAGE_KEY = "Gift message";
+const GIFT_WRAP_KEY = "Premium gift wrap";
+
 function AddToCart({
   product,
   quantity,
   setQuantity,
   selectedVariant,
+  giftWrap,
 }: {
   product: ProductData;
   quantity: number;
   setQuantity: (quantity: number) => void;
   selectedVariant: ProductVariant | null;
+  giftWrap: GiftWrap;
 }) {
   const { options, register, formProps, errors, pending } = useProductForm();
   const addable = canAddToCart(product, options);
-  const buttonText = addable ? "Add to cart" : selectedVariant ? "Sold out" : "Select options";
+  const buttonText = addable ? "Add to basket" : selectedVariant ? "Sold out" : "Select options";
+  const [message, setMessage] = useState("");
+  const [wrap, setWrap] = useState(false);
+
+  // Paper for choosing, deep teal for giving: the page turns to evening as you start to give.
+  useEffect(() => {
+    document.body.classList.toggle("night", wrap || message.trim().length > 0);
+    return () => document.body.classList.remove("night");
+  }, [wrap, message]);
 
   return (
     <>
-      <form {...formProps({ afterSubmit: openCartDrawer })}>
-        <div className="mt-6 mb-10 flex items-center gap-4">
+      <form
+        {...formProps({
+          afterSubmit: () => {
+            // The gift wrap is its own Shopify product, added alongside the gift.
+            if (wrap && giftWrap) {
+              void window.Shopify?.actions?.updateCart?.({
+                lines: [{ merchandiseId: giftWrap.id, quantity }],
+              });
+            }
+            openCartDrawer();
+          },
+        })}
+      >
+        <div className="gift">
+          <h3>Every gift arrives</h3>
+          <ul>
+            <li>Gift-ready, in considered packaging</li>
+            <li>With its story card</li>
+            <li>With your message, if you would like one</li>
+          </ul>
+          {giftWrap ? (
+            <label className="check">
+              <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} />
+              <span>
+                <b>Add premium gift wrap, {formatPrice(giftWrap.price)}</b>
+                <small>
+                  Hand-wrapped in recyclable paper with a cotton ribbon, and your message written by
+                  hand.
+                </small>
+              </span>
+            </label>
+          ) : null}
+          <div className="msg">
+            <label htmlFor="gift-message">
+              Your message{" "}
+              <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional, free)</span>
+            </label>
+            <textarea
+              id="gift-message"
+              maxLength={240}
+              placeholder="Saw this and thought of you…"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+            <small>Up to 240 characters. We never put prices in the parcel.</small>
+          </div>
+        </div>
+        {message.trim() ? (
+          <input type="hidden" {...register("attributeValue", { key: GIFT_MESSAGE_KEY, value: message.trim() })} />
+        ) : null}
+        {wrap && giftWrap ? (
+          <input type="hidden" {...register("attributeValue", { key: GIFT_WRAP_KEY, value: "Yes" })} />
+        ) : null}
+        <div className="mt-6 flex items-center gap-4">
           <QuantitySelector quantity={quantity} setQuantity={setQuantity} />
         </div>
         <input type="hidden" {...register("merchandiseId", {})} />
         <button
           {...register("addToCart", {})}
-          className="rounded-button button-primary focus-visible:outline-accent inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:transition-[color,background-color,border-color,transform] motion-safe:active:scale-[0.97]"
+          className="btn"
           disabled={!addable || pending}
           data-testid="add-to-cart"
         >
           {buttonText}
         </button>
+        <p className="reassure">Send it to yourself or straight to them. No pop-ups, no countdowns.</p>
       </form>
       {selectedVariant ? (
         <div className="mt-3">
@@ -659,7 +765,7 @@ function AddToCart({
             variants={[{ id: selectedVariant.id, quantity }]}
             disabled={!addable || pending}
             width="100%"
-            borderRadius="8px"
+            borderRadius="999px"
           />
         </div>
       ) : null}
@@ -688,34 +794,33 @@ function AddToCart({
 
 function ProductInfo({
   product,
+  story,
   selectedVariant,
+  giftWrap,
 }: {
   product: ProductData;
+  story: ProductStory | null;
   selectedVariant: ProductVariant | null;
+  giftWrap: GiftWrap;
 }) {
   const [quantity, setQuantity] = useState(1);
+  const maker = story?.maker?.name ?? product.vendor;
 
   return (
-    <div className="flex flex-col gap-6 md:sticky md:top-8 md:self-start">
-      <div className="pt-4 md:pt-8">
-        {product.vendor ? (
-          <p className="type-body-sm text-on-surface-secondary mb-4 tracking-wide uppercase">
-            {product.vendor}
-          </p>
-        ) : null}
-        <h1 className="type-display text-on-surface">{product.title}</h1>
-        <PriceBlock product={product} selectedVariant={selectedVariant} />
-        <InventoryHint selectedVariant={selectedVariant} />
-      </div>
-
-      <span className="sr-only" aria-live="polite" id="inventory-status" />
-
-      {product.description ? (
-        <div className="type-body-sm text-on-surface-secondary leading-relaxed">
-          {product.description}
-        </div>
+    <div className="buy">
+      {maker ? (
+        <p className="eyebrow">
+          {maker}
+          {story?.maker?.place ? ` · ${story.maker.place}` : ""}
+        </p>
       ) : null}
-
+      <h1>{product.title}</h1>
+      <p className="one">{story?.sub ?? product.description}</p>
+      <div className="price">
+        <PriceBlock product={product} selectedVariant={selectedVariant} />
+      </div>
+      <InventoryHint selectedVariant={selectedVariant} />
+      <span className="sr-only" aria-live="polite" id="inventory-status" />
       <div data-product-form>
         <span className="sr-only" aria-live="polite" data-add-to-cart-status />
         <VariantOptions product={product} />
@@ -724,76 +829,274 @@ function ProductInfo({
           quantity={quantity}
           setQuantity={setQuantity}
           selectedVariant={selectedVariant}
+          giftWrap={giftWrap}
         />
       </div>
-
-      <h2 className="sr-only">Product details</h2>
-      <details className="group border-border border-t border-b" name="product-details" open>
-        <summary className="marker-hidden text-on-surface hover:text-on-surface-secondary flex cursor-pointer items-center justify-between px-1 py-4 text-sm font-medium">
-          <span className="text-sm font-medium">Description</span>
-          <span
-            className="ms-4 size-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-200"
-            aria-hidden="true"
-          >
-            <img src="/icons/icon-chevron-down.svg" alt="" className="size-4" />
-          </span>
-        </summary>
-        <div className="richtext text-on-surface-secondary px-1 pb-4 text-sm">
-          {product.descriptionHtml ? (
-            <div dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} />
-          ) : (
-            <p>{product.description}</p>
-          )}
-        </div>
-      </details>
     </div>
   );
 }
 
-function ProductPageContent({ product }: { product: ProductData }) {
+function ProductPageContent({
+  product,
+  story,
+  giftWrap,
+}: {
+  product: ProductData;
+  story: ProductStory | null;
+  giftWrap: GiftWrap;
+}) {
   const { selectedVariant } = useProductForm();
 
   return (
-    <section className="max-w-page px-margin mx-auto w-full pb-4">
-      <div className="product-grid mb-16 grid grid-cols-1 gap-6 md:gap-12">
+    <div className="wrap">
+      <nav className="crumb" aria-label="Breadcrumb">
+        <Link to="/">Home</Link> / <Link to="/collections/all">The collection</Link> /{" "}
+        {product.title}
+      </nav>
+      <div className="pd">
         <ProductGallery product={product} selectedVariant={selectedVariant} />
-        <ProductInfo product={product} selectedVariant={selectedVariant} />
+        <ProductInfo
+          product={product}
+          story={story}
+          selectedVariant={selectedVariant}
+          giftWrap={giftWrap}
+        />
       </div>
-    </section>
+    </div>
   );
 }
 
-function RelatedProducts({ products }: { products: RelatedProduct[] }) {
-  if (products.length === 0) return null;
-
+/** The editorial half of the page, from Sanity. Each block shows only when it has content. */
+function ProductStorySections({ product, story }: { product: ProductData; story: ProductStory }) {
+  const maker = story.maker;
+  const taleImage = product.images.nodes[1] ?? product.images.nodes[0];
   return (
-    <section className="py-4" aria-labelledby="related-products-heading">
-      <div className="border-border border-t pt-12">
-        <h2
-          id="related-products-heading"
-          className="type-heading-xl max-w-page px-margin mx-auto mb-8"
-        >
-          More products
-        </h2>
-        <div className="max-w-page px-margin mx-auto contain-paint">
-          <ul
-            role="list"
-            className="grid grid-cols-1 gap-x-1 gap-y-10 md:grid-cols-2 lg:grid-cols-4"
-          >
-            {products.map((product) => (
-              <li key={product.handle}>
-                <ProductCard product={product} context="recommendation" />
-              </li>
-            ))}
-          </ul>
+    <>
+      {story.intro || story.featureBenefits?.length ? (
+        <section className="sec tight leadsec">
+          <div className="wrap lead">
+            <div>
+              <p className="eyebrow">In short</p>
+              {story.intro ? <p className="in">{story.intro}</p> : null}
+            </div>
+            {story.featureBenefits?.length ? (
+              <div>
+                <p className="eyebrow">Why you'll love it</p>
+                <ul className="fb">
+                  {story.featureBenefits.map((f) => (
+                    <li key={f._key ?? f.feature}>
+                      <b>{f.feature}</b>
+                      <span>{f.benefit}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {story.story?.length ? (
+        <section className="sec">
+          <div className="wrap tale">
+            <div>
+              {taleImage ? (
+                <img
+                  src={`${taleImage.url}${taleImage.url.includes("?") ? "&" : "?"}width=900`}
+                  alt={taleImage.altText ?? product.title}
+                  loading="lazy"
+                />
+              ) : null}
+            </div>
+            <div>
+              <p className="eyebrow">The story</p>
+              {story.headline ? <h2 style={{ margin: "10px 0 22px" }}>{story.headline}</h2> : null}
+              {story.story.map((t) => (
+                <p key={t}>{t}</p>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {story.livingWithIt || story.specs?.length || story.provenance?.length ? (
+        <section className="sec" style={{ paddingTop: 0 }}>
+          <div className="wrap two">
+            <div>
+              <h2>Living with it</h2>
+              {story.livingWithIt ? <p>{story.livingWithIt}</p> : null}
+              {story.specs?.length ? (
+                <dl className="specs">
+                  {story.specs.map((sp) => (
+                    <div key={sp._key ?? sp.label}>
+                      <dt>{sp.label}</dt>
+                      <dd>{sp.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+            {story.provenance?.length ? (
+              <div>
+                <h2>Where it comes from</h2>
+                <table className="prov">
+                  <tbody>
+                    {story.provenance.map((row) => (
+                      <tr
+                        key={row._key ?? row.label}
+                        className={/^Not|Honest/.test(row.label) ? "gap" : undefined}
+                      >
+                        <th scope="row">{row.label}</th>
+                        <td>{row.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="note">
+                  We publish what we know and what we do not. If a row says ‘not published’ or ‘not
+                  yet confirmed’, we are still asking.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {maker?.story?.length ? (
+        <section className="sec brand">
+          <div className="wrap">
+            <div className="maker" style={{ border: 0, padding: 0, background: "none", display: "block" }}>
+              <div className="ini" aria-hidden="true">
+                {maker.name.replace(/^The /, "")[0]}
+              </div>
+            </div>
+            <div>
+              <p className="eyebrow">
+                The maker's story{maker.place ? ` · ${maker.place}` : ""}
+              </p>
+              <h2>{maker.name}</h2>
+              {maker.story.map((t) => (
+                <p key={t}>{t}</p>
+              ))}
+              <p style={{ margin: 0 }}>
+                {maker.url ? (
+                  <>
+                    <a href={maker.url} target="_blank" rel="noopener noreferrer">
+                      Visit {maker.name}
+                    </a>{" "}
+                    ·{" "}
+                  </>
+                ) : null}
+                <Link to="/makers">All our makers</Link>
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {story.why ? (
+        <section className="sec why">
+          <div className="wrap">
+            <p className="eyebrow">Why Handsel House stocks this</p>
+            <p>{story.why}</p>
+            <Signature />
+          </div>
+        </section>
+      ) : null}
+
+      {story.credentials?.length ? (
+        <section className="sec tight">
+          <div className="wrap">
+            <p className="eyebrow">What we can vouch for</p>
+            <h2 style={{ marginTop: 8 }}>Facts, with their source</h2>
+            <div className="cred">
+              {story.credentials.map((c) => (
+                <div key={c._key ?? c.claim}>
+                  <b>{c.claim}</b>
+                  <small>Source: {c.source}</small>
+                </div>
+              ))}
+            </div>
+            <p className="note">
+              Customer reviews will appear here once real customers have written them. We will not
+              invent any.
+            </p>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="sec band">
+        <div className="wrap" style={{ display: "block" }}>
+          <div style={{ maxWidth: 720 }}>
+            <p className="eyebrow" style={{ color: "#E9B7A3" }}>
+              Giving it
+            </p>
+            <h2>Wrapped, with its story, ready to give</h2>
+            <p style={{ marginTop: 16 }}>
+              Your gift arrives protected and presented, with no more packaging than it needs.
+              Inside is this story card for the person you are giving to.
+            </p>
+          </div>
+          <div style={{ marginTop: 30 }}>
+            <StoryNote
+              open
+              handle={product.handle}
+              productTitle={product.title}
+              intro={story.intro}
+              makerLine={maker?.story?.[0]}
+            />
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      {story.faqs?.length ? (
+        <section className="sec">
+          <div className="wrap two">
+            <div className="faq">
+              <h2>Questions</h2>
+              {story.faqs.map((f) => (
+                <details key={f._key ?? f.question}>
+                  <summary>{f.question}</summary>
+                  <p>{f.answer}</p>
+                </details>
+              ))}
+            </div>
+            <div />
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function ProductJsonLd({ product, story }: { product: ProductData; story: ProductStory | null }) {
+  const variant = product.selectedOrFirstAvailableVariant;
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title,
+    description: story?.sub ?? product.description,
+    image: product.images.nodes.map((i) => i.url),
+    brand: { "@type": "Brand", name: story?.maker?.name ?? product.vendor },
+    offers: {
+      "@type": "Offer",
+      price: (variant?.price ?? product.priceRange.minVariantPrice).amount,
+      priceCurrency: (variant?.price ?? product.priceRange.minVariantPrice).currencyCode,
+      availability: variant?.availableForSale
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+    },
+  };
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }}
+    />
   );
 }
 
 export default function ProductRoute({ loaderData }: Route.ComponentProps) {
-  const { product, relatedProducts } = loaderData;
+  const { product, story, giftWrap, relatedProducts, relatedSummaries } = loaderData;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -817,11 +1120,30 @@ export default function ProductRoute({ loaderData }: Route.ComponentProps) {
       }}
     >
       <ProductViewedTracker product={product} />
+      <ProductJsonLd product={product} story={story} />
       <main className="flex-1" id="main-content" tabIndex={-1}>
         <ProductView product={product} context="page" className="block">
-          <ProductPageContent product={product} />
+          <ProductPageContent product={product} story={story} giftWrap={giftWrap} />
         </ProductView>
-        <RelatedProducts products={relatedProducts} />
+        {story ? <ProductStorySections product={product} story={story} /> : null}
+        {relatedProducts.length ? (
+          <section className="sec">
+            <div className="wrap">
+              <p className="eyebrow">You might also like</p>
+              <h2 style={{ margin: "8px 0 30px" }}>More with a story</h2>
+              <div className="pgrid">
+                {relatedProducts.map((p) => (
+                  <GiftTile
+                    key={p.id}
+                    product={p}
+                    summary={relatedSummaries[p.handle]}
+                    vendor={p.vendor}
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
       </main>
     </ProductProvider>
   );

@@ -21,6 +21,8 @@ export default async function handleRequest(
       storeDomain: shouldUseMockShop(env) ? getMockShopDomain(env) : getStoreDomain(env),
       checkoutDomain: env.PUBLIC_CHECKOUT_DOMAIN,
     },
+    // Product story images are served from Sanity's CDN.
+    directives: { imgSrc: ["https://cdn.sanity.io"] },
   });
 
   const body = await renderToReadableStream(

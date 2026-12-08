@@ -9,6 +9,13 @@ export type Env = {
   PUBLIC_CUSTOMER_ACCOUNT_API_CLIENT_ID?: string;
   SESSION_SECRET?: string;
   SHOP_ID?: string;
+  /** Sanity content (story, makers, pages). Project and dataset are public. */
+  PUBLIC_SANITY_PROJECT_ID?: string;
+  PUBLIC_SANITY_DATASET?: string;
+  /** Optional read token, only needed for a private dataset or draft previews. */
+  PRIVATE_SANITY_API_TOKEN?: string;
+  /** Claude API key for the gift finder. Without it the finder falls back to keyword matching. */
+  PRIVATE_ANTHROPIC_API_KEY?: string;
 };
 
 export const envContext = createContext<Env>();

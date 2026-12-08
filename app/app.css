@@ -1,5 +1,16 @@
 @import "tailwindcss";
+/* Self-hosted web fonts (no Google Fonts request, so no third-party IP transfer). */
+@import "@fontsource/gloock/400.css";
+@import "@fontsource/open-sans/400.css";
+@import "@fontsource/open-sans/500.css";
+@import "@fontsource/open-sans/600.css";
+@import "@fontsource/lora/400.css";
+@import "@fontsource/lora/400-italic.css";
+@import "@fontsource/mrs-saint-delafield/400.css";
+@import "@fontsource/caveat/400.css";
+@import "@fontsource/caveat/500.css";
 @import "./tokens.css";
+@import "./handsel.css";
 
 /* App-only CSS the frozen core (tokens.css) does not own.
  *
@@ -8,8 +19,6 @@
  * It does NOT own the open/close MOTION or the body scroll lock — those are
  * app-owned and live here.
  *
- * Do NOT add web fonts or @theme font overrides here: the core tokens lock the
- * example typography to system-ui.
  */
 
 /* Drawer slide-in animation.

@@ -9,11 +9,11 @@
 
 @theme {
   /* Surfaces */
-  --color-surface: #ffffff;
-  --color-surface-secondary: #e3e3e3;
-  --color-on-surface: #000000;
-  --color-on-surface-secondary: #6b7280;
-  --color-border: #e5e7eb;
+  --color-surface: #F6EEE3;
+  --color-surface-secondary: #EDE2D2;
+  --color-on-surface: #1D2C31;
+  --color-on-surface-secondary: #55676C;
+  --color-border: #E2D5C2;
 
   /* ─── Brand: the single source of truth ────────────────────────────────
      Change THIS one value to recolor the entire storefront. Every interactive
@@ -23,7 +23,7 @@
      shades, and relative-color oklch() for the softer accent tint. Nothing
      hard-codes the burgundy a second time, so the whole UI re-harmonizes from
      this one knob. */
-  --color-primary: #5d0707;
+  --color-primary: #104251;
 
   /* Interactive — derived from --color-primary.
      -hover and -active are the brand darkened one and two steps in oklab; this
@@ -36,7 +36,7 @@
   /* Accent — a lighter, desaturated tint of the brand, used for focus rings
      and the accent badge. Relative-color oklch: lift lightness, cut chroma to
      ~40%, ease the hue a touch. Tracks --color-primary automatically. */
-  --color-accent: oklch(from var(--color-primary) calc(l + 0.17) calc(c * 0.39) calc(h - 9));
+  --color-accent: #C4674A;
 
   /* Button variants — every brand button maps onto the interactive ramp, so
      they share one hover/active definition rather than re-deriving shades. */
@@ -78,21 +78,21 @@
   --radius-sm: 0.25rem;
   --radius: 0.5rem;
   --radius-lg: 0.75rem;
-  --radius-button: 0.5rem;
+  --radius-button: 9999px;
   --radius-card: 0;
   --radius-input: 0.5rem;
   --radius-badge: 9999px;
 
   /* Typography: locked to system-ui for examples. */
-  --font-body: system-ui, -apple-system, sans-serif;
-  --font-heading: system-ui, -apple-system, sans-serif;
+  --font-body: "Open Sans", system-ui, sans-serif;
+  --font-heading: Gloock, Georgia, serif;
 
   /* Easing */
   --ease-ui: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Layout spacing */
-  --spacing-page: 80rem;
+  --spacing-page: 73.75rem;
   --spacing-margin: 1rem;
   --spacing-control-height: 2.125rem;
   --spacing-touch-target: 2.75rem;

@@ -1,9 +1,10 @@
 import { formatMoney, type MoneyV2 } from "@shopify/hydrogen";
 
-export const DEFAULT_MONEY_LOCALE = "en-US";
+export const DEFAULT_MONEY_LOCALE = "en-GB";
 
 export function formatPrice(money: MoneyV2, locale = DEFAULT_MONEY_LOCALE): string {
-  return formatMoney(money, { locale }).toString();
+  // Whole-pound prices read better without pence: £80, not £80.00.
+  return formatMoney(money, { locale }).toString().replace(/[.,]00$/, "");
 }
 
 export function compareMoney(a: MoneyV2 | null | undefined, b: MoneyV2 | null | undefined): number {

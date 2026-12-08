@@ -2,61 +2,29 @@ import { Link } from "react-router";
 
 import type { StorefrontShop } from "~/lib/storefront-shop";
 
-import { PaymentMethodIcon } from "./PaymentMethodIcon";
-
-const linkClass =
-  "min-h-touch-target text-on-surface-secondary hover:text-on-surface focus-visible:outline-accent inline-flex items-center font-normal no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-colors";
-
 export function Footer({ shopInfo }: { shopInfo: StorefrontShop }) {
   return (
-    <footer className="max-w-page px-margin mx-auto w-full">
-      <div
-        className={`border-border grid grid-cols-1 gap-8 border-t py-12 text-sm md:grid-cols-2 ${shopInfo.paymentMethods.length > 0 ? "lg:grid-cols-3" : ""}`}
-      >
-        <div className="min-w-0 wrap-anywhere">
-          <h2 className="type-body-sm text-on-surface mb-4 font-medium">{shopInfo.name}</h2>
+    <footer>
+      <div className="wrap">
+        <div>
+          <img src="/img/logo-cream.png" alt={shopInfo.name} width={472} height={228} />
+          <p>A home for meaningful gifts in a world of too much. Thoughtfully chosen. Beautifully given.</p>
         </div>
-        <nav aria-labelledby="footer-customer-care-heading">
-          <h2
-            className="type-body-sm text-on-surface mb-4 font-medium"
-            id="footer-customer-care-heading"
-          >
-            Customer care
-          </h2>
-          <ul role="list" className="flex flex-col gap-2">
-            <li>
-              <Link to="/search" className={linkClass}>
-                Search
-              </Link>
-            </li>
-            <li>
-              <Link to="/account" className={linkClass}>
-                Account
-              </Link>
-            </li>
-          </ul>
+        <nav aria-labelledby="footer-explore">
+          <h3 id="footer-explore">Explore</h3>
+          <Link to="/collections/all">The collection</Link>
+          <Link to="/our-story">Our story</Link>
+          <Link to="/about">About us</Link>
+          <Link to="/makers">The makers</Link>
+          <Link to="/gift-finder">Gift finder</Link>
+          <Link to="/gifting">Gifting</Link>
         </nav>
-        {shopInfo.paymentMethods.length > 0 ? (
-          <div>
-            <h2
-              id="footer-payment-methods-heading"
-              className="type-body-sm text-on-surface mb-4 font-medium"
-            >
-              Payment methods
-            </h2>
-            <ul
-              role="list"
-              aria-labelledby="footer-payment-methods-heading"
-              className="flex flex-wrap items-center gap-2"
-            >
-              {shopInfo.paymentMethods.map((method) => (
-                <li key={method} className="max-w-full">
-                  <PaymentMethodIcon method={method} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <nav aria-labelledby="footer-help">
+          <h3 id="footer-help">Help</h3>
+          <Link to="/account">Your account</Link>
+          <Link to="/policies">Delivery, returns and privacy</Link>
+        </nav>
+        <p className="fine">© {new Date().getFullYear()} {shopInfo.name}.</p>
       </div>
     </footer>
   );
