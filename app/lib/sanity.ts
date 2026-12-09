@@ -60,6 +60,9 @@ export type Maker = {
   url?: string;
   bio?: string;
   story?: string[];
+  photo?: string;
+  photoAlt?: string;
+  photoCredit?: string;
 };
 
 export type ProductStory = {
@@ -89,7 +92,7 @@ const NOT_DRAFT = `!(_id in path("drafts.**"))`;
 export const PRODUCT_STORY_QUERY = `*[_type == "product" && store.slug.current == $handle && ${NOT_DRAFT}][0]{
   "handle": store.slug.current,
   headline, sub, intro, themes, featureBenefits, story, livingWithIt, specs, provenance, why, credentials, faqs,
-  maker->{_id, name, "slug": slug.current, place, url, bio, story}
+  maker->{_id, name, "slug": slug.current, place, url, bio, story, "photo": photo.asset->url, "photoAlt": photo.alt, photoCredit}
 }`;
 
 export const PRODUCT_SUMMARIES_QUERY = `*[_type == "product" && store.slug.current in $handles && ${NOT_DRAFT}]{
@@ -97,8 +100,14 @@ export const PRODUCT_SUMMARIES_QUERY = `*[_type == "product" && store.slug.curre
 }`;
 
 export const MAKERS_QUERY = `*[_type == "maker" && ${NOT_DRAFT}] | order(name asc){
-  _id, name, "slug": slug.current, place, url, bio,
+  _id, name, "slug": slug.current, place, url, bio, "photo": photo.asset->url, "photoAlt": photo.alt,
   "products": *[_type == "product" && references(^._id) && ${NOT_DRAFT}]{ "handle": store.slug.current, "title": store.title }
+}`;
+
+export const MAKER_QUERY = `*[_type == "maker" && slug.current == $slug && ${NOT_DRAFT}][0]{
+  _id, name, "slug": slug.current, place, url, bio, story,
+  "photo": photo.asset->url, "photoAlt": photo.alt, photoCredit,
+  "handles": *[_type == "product" && references(^._id) && ${NOT_DRAFT}].store.slug.current
 }`;
 
 export const TEAM_QUERY = `*[_type == "teamMember" && ${NOT_DRAFT}] | order(order asc){

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { envContext } from "~/lib/env";
 import { MAKERS_QUERY, sanityFetch, type Maker } from "~/lib/sanity";
 
-import type { Route } from "./+types/makers";
+import type { Route } from "./+types/makers._index";
 
 type MakerRow = Maker & { products: Array<{ handle: string; title: string }> };
 
@@ -37,12 +37,16 @@ export default function Makers({ loaderData }: Route.ComponentProps) {
           <div style={{ display: "grid", gap: 18 }}>
             {makers.map((m) => (
               <div key={m._id} className="maker">
-                <div className="ini" aria-hidden="true">
-                  {m.name.replace(/^The /, "")[0]}
-                </div>
+                {m.photo ? (
+                  <img className="mthumb" src={`${m.photo}?w=200&h=200&fit=crop`} alt="" loading="lazy" />
+                ) : (
+                  <div className="ini" aria-hidden="true">
+                    {m.name.replace(/^The /, "")[0]}
+                  </div>
+                )}
                 <div>
                   {m.place ? <p className="eyebrow">{m.place}</p> : null}
-                  <h3>{m.name}</h3>
+                  <h3>{m.slug ? <Link to={`/makers/${m.slug}`}>{m.name}</Link> : m.name}</h3>
                   {m.bio ? <p>{m.bio}</p> : null}
                   <p>
                     {m.products.map((p, i) => (

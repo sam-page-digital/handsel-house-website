@@ -90,13 +90,20 @@ const PRODUCT_QUERY = gql(
           width
           height
         }
-        images(first: 8) {
+        images(first: 20) {
           nodes {
             id
             url
             altText
             width
             height
+          }
+        }
+        variants(first: 50) {
+          nodes {
+            image {
+              url
+            }
           }
         }
         priceRange {
@@ -148,6 +155,10 @@ const PRODUCT_QUERY = gql(
         }
       }
       giftWrap: product(handle: $giftWrapHandle) {
+        featuredImage {
+          url
+          altText
+        }
         variants(first: 1) {
           nodes {
             id
@@ -207,7 +218,9 @@ export const loader = withStorefrontRateLimit(
     return {
       product: data.product,
       story,
-      giftWrap: wrap?.availableForSale ? { id: wrap.id, price: wrap.price } : null,
+      giftWrap: wrap?.availableForSale
+        ? { id: wrap.id, price: wrap.price, image: data.giftWrap?.featuredImage ?? null }
+        : null,
       relatedProducts,
       relatedSummaries,
     };
@@ -294,25 +307,36 @@ function ProductViewedTracker({ product }: { product: ProductData }) {
   return null;
 }
 
+/**
+ * Images belong to a colour when they follow that colour's variant image in the product's
+ * media order (up to the next variant image). Images before the first variant image are shared.
+ * Choosing a colour shows its own images first, then the shared ones.
+ */
 function useGalleryImages(product: ProductData, selectedVariant: ProductVariant | null) {
   return useMemo(() => {
-    const images: ProductImage[] = [];
-    const seen = new Set<string>();
-    const addImage = (image: ProductImage | null | undefined) => {
-      if (!image?.url || seen.has(image.url)) return;
-      seen.add(image.url);
-      images.push(image);
-    };
-
-    addImage(selectedVariant?.image ?? product.featuredImage ?? product.images.nodes[0]);
-    for (const image of product.images.nodes) addImage(image);
-    return images;
+    const all = product.images.nodes;
+    const variantUrls = new Set(
+      product.variants.nodes.map((v) => v.image?.url).filter((u): u is string => Boolean(u)),
+    );
+    const selectedUrl = selectedVariant?.image?.url;
+    if (!selectedUrl || variantUrls.size === 0 || !all.some((i) => i.url === selectedUrl)) {
+      const first = selectedVariant?.image ?? product.featuredImage;
+      return first ? [first, ...all.filter((i) => i.url !== first.url)] : all;
+    }
+    const own: ProductImage[] = [];
+    const shared: ProductImage[] = [];
+    let owner: string | null = null;
+    for (const image of all) {
+      if (variantUrls.has(image.url)) owner = image.url;
+      if (owner === null) shared.push(image);
+      else if (owner === selectedUrl) own.push(image);
+    }
+    return [...own, ...shared];
   }, [product, selectedVariant]);
 }
 
-function galleryDotClass(active: boolean) {
-  if (active) return "bg-on-surface size-2 rounded-full";
-  return "bg-on-surface/30 size-2 rounded-full";
+function sized(url: string, width: number) {
+  return `${url}${url.includes("?") ? "&" : "?"}width=${width}`;
 }
 
 function ProductGallery({
@@ -323,69 +347,42 @@ function ProductGallery({
   selectedVariant: ProductVariant | null;
 }) {
   const images = useGalleryImages(product, selectedVariant);
-  const primaryImageUrl = images[0]?.url;
-  const [activeIndex, setActiveIndex] = useState(0);
+  const key = images.map((i) => i.url).join("|");
+  const [active, setActive] = useState(0);
 
-  useEffect(() => setActiveIndex(0), [primaryImageUrl]);
+  useEffect(() => setActive(0), [key]);
+
+  const current = images[active] ?? images[0];
+  if (!current) return <div className="gal" data-testid="product-gallery" />;
 
   return (
-    <div data-testid="product-gallery">
-      <div
-        role="region"
-        aria-roledescription="carousel"
-        aria-label={product.title}
-        className="relative grid"
-      >
-        <div
-          data-product-gallery-track
-          className="flex snap-x snap-mandatory overflow-x-auto md:grid md:grid-cols-2 md:overflow-visible"
-          style={{ scrollbarWidth: "none" }}
-          tabIndex={0}
-          onScroll={(event) => {
-            const track = event.currentTarget;
-            if (track.clientWidth > 0) {
-              setActiveIndex(Math.round(track.scrollLeft / track.clientWidth));
-            }
-          }}
-        >
+    <div className="gal" data-testid="product-gallery">
+      <div className="big">
+        <img
+          src={sized(current.url, 1200)}
+          alt={current.altText ?? product.title}
+          width={current.width ?? undefined}
+          height={current.height ?? undefined}
+          loading="eager"
+          fetchPriority="high"
+          data-testid="product-gallery-image"
+        />
+      </div>
+      {images.length > 1 ? (
+        <div className="thumbs" role="group" aria-label="Product photos">
           {images.map((image, index) => (
-            <div
+            <button
               key={image.url}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`Slide ${index + 1} of ${images.length}`}
-              className="w-full shrink-0 snap-center contain-paint md:w-auto md:shrink"
+              type="button"
+              aria-pressed={index === active}
+              aria-label={`Show photo ${index + 1} of ${images.length}`}
+              onClick={() => setActive(index)}
             >
-              <div className="bg-surface-secondary aspect-square overflow-hidden">
-                <img
-                  src={image.url}
-                  alt={image.altText ?? product.title}
-                  width={image.width ?? undefined}
-                  height={image.height ?? undefined}
-                  className="h-full w-full object-cover"
-                  loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "auto"}
-                  data-testid={index === 0 ? "product-gallery-image" : undefined}
-                />
-              </div>
-            </div>
+              <img src={sized(image.url, 200)} alt="" loading="lazy" />
+            </button>
           ))}
         </div>
-        {images.length > 1 ? (
-          <div className="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-3 md:hidden">
-            <div
-              data-slideshow-dots
-              role="group"
-              aria-label="Slideshow pagination"
-              className="flex items-center justify-center gap-2"
-            >
-              {images.map((image, index) => (
-                <span key={image.url} className={galleryDotClass(index === activeIndex)} />
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -668,7 +665,6 @@ function QuantitySelector({
 
 type GiftWrap = Route.ComponentProps["loaderData"]["giftWrap"];
 
-const GIFT_MESSAGE_KEY = "Gift message";
 const GIFT_WRAP_KEY = "Premium gift wrap";
 
 function AddToCart({
@@ -687,14 +683,13 @@ function AddToCart({
   const { options, register, formProps, errors, pending } = useProductForm();
   const addable = canAddToCart(product, options);
   const buttonText = addable ? "Add to basket" : selectedVariant ? "Sold out" : "Select options";
-  const [message, setMessage] = useState("");
   const [wrap, setWrap] = useState(false);
 
   // Paper for choosing, deep teal for giving: the page turns to evening as you start to give.
   useEffect(() => {
-    document.body.classList.toggle("night", wrap || message.trim().length > 0);
+    document.body.classList.toggle("night", wrap);
     return () => document.body.classList.remove("night");
-  }, [wrap, message]);
+  }, [wrap]);
 
   return (
     <>
@@ -716,38 +711,31 @@ function AddToCart({
           <ul>
             <li>Gift-ready, in considered packaging</li>
             <li>With its story card</li>
-            <li>With your message, if you would like one</li>
+            <li>With your message, added once in your basket</li>
           </ul>
           {giftWrap ? (
-            <label className="check">
-              <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} />
-              <span>
+            <div className="wrapline">
+              <label className="check">
+                <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} />
                 <b>Add premium gift wrap, {formatPrice(giftWrap.price)}</b>
-                <small>
-                  Hand-wrapped in recyclable paper with a cotton ribbon, and your message written by
-                  hand.
-                </small>
+              </label>
+              <span className="info">
+                <button type="button" aria-label="About premium gift wrap" aria-describedby="wrap-tip">
+                  i
+                </button>
+                <span className="tip" role="tooltip" id="wrap-tip">
+                  {giftWrap.image ? (
+                    <img src={sized(giftWrap.image.url, 480)} alt={giftWrap.image.altText ?? ""} loading="lazy" />
+                  ) : null}
+                  <span>
+                    Hand-wrapped in recyclable paper with a cotton ribbon. Your message is written
+                    on the card by hand.
+                  </span>
+                </span>
               </span>
-            </label>
+            </div>
           ) : null}
-          <div className="msg">
-            <label htmlFor="gift-message">
-              Your message{" "}
-              <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional, free)</span>
-            </label>
-            <textarea
-              id="gift-message"
-              maxLength={240}
-              placeholder="Saw this and thought of you…"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-            <small>Up to 240 characters. We never put prices in the parcel.</small>
-          </div>
         </div>
-        {message.trim() ? (
-          <input type="hidden" {...register("attributeValue", { key: GIFT_MESSAGE_KEY, value: message.trim() })} />
-        ) : null}
         {wrap && giftWrap ? (
           <input type="hidden" {...register("attributeValue", { key: GIFT_WRAP_KEY, value: "Yes" })} />
         ) : null}
@@ -968,20 +956,27 @@ function ProductStorySections({ product, story }: { product: ProductData; story:
         </section>
       ) : null}
 
-      {maker?.story?.length ? (
+      {maker && (maker.story?.length || maker.bio) ? (
         <section className="sec brand">
           <div className="wrap">
-            <div className="maker" style={{ border: 0, padding: 0, background: "none", display: "block" }}>
-              <div className="ini" aria-hidden="true">
-                {maker.name.replace(/^The /, "")[0]}
+            {maker.photo ? (
+              <figure className="mphoto">
+                <img src={`${maker.photo}?w=800`} alt={maker.photoAlt ?? maker.name} loading="lazy" />
+                {maker.photoCredit ? <figcaption>Photo: {maker.photoCredit}</figcaption> : null}
+              </figure>
+            ) : (
+              <div className="maker" style={{ border: 0, padding: 0, background: "none", display: "block" }}>
+                <div className="ini" aria-hidden="true">
+                  {maker.name.replace(/^The /, "")[0]}
+                </div>
               </div>
-            </div>
+            )}
             <div>
               <p className="eyebrow">
                 The maker's story{maker.place ? ` · ${maker.place}` : ""}
               </p>
-              <h2>{maker.name}</h2>
-              {maker.story.map((t) => (
+              <h2>{maker.slug ? <Link to={`/makers/${maker.slug}`}>{maker.name}</Link> : maker.name}</h2>
+              {(maker.story?.length ? maker.story : [maker.bio ?? ""]).map((t) => (
                 <p key={t}>{t}</p>
               ))}
               <p style={{ margin: 0 }}>

@@ -17,6 +17,15 @@ export const maker = defineType({
       description: "Shown on The makers page.",
     }),
     defineField({
+      name: "photo",
+      title: "Photo of the people or the story",
+      type: "image",
+      options: { hotspot: true },
+      description: "The makers at work, their workshop or the material. Shown beside their story.",
+      fields: [defineField({ name: "alt", title: "Alt text", type: "string" })],
+    }),
+    defineField({ name: "photoCredit", title: "Photo credit", type: "string" }),
+    defineField({
       name: "story",
       title: "The maker's story",
       type: "array",
@@ -24,7 +33,7 @@ export const maker = defineType({
       description: "Shown on each of their product pages. The first sentence goes on the note in the box.",
     }),
   ],
-  preview: { select: { title: "name", subtitle: "place" } },
+  preview: { select: { title: "name", subtitle: "place", media: "photo" } },
 });
 
 export const teamMember = defineType({

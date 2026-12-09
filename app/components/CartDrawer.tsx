@@ -244,6 +244,68 @@ function CartLines() {
   );
 }
 
+
+export const GIFT_MESSAGE_KEY = "Gift message";
+
+/**
+ * One gift message per order, kept as a cart attribute so it reaches the order in Shopify.
+ * (Fields inside Shopify's own checkout need Shopify Plus.)
+ */
+export function GiftMessage() {
+  const attributes = useCart((state) => state.data.attributes ?? []);
+  const saved = attributes.find((a) => a.key === GIFT_MESSAGE_KEY)?.value ?? "";
+  const [message, setMessage] = useState(saved);
+  const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
+
+  useEffect(() => setMessage(saved), [saved]);
+
+  const save = async () => {
+    const value = message.trim();
+    if (value === saved.trim()) return;
+    setStatus("saving");
+    const others = attributes
+      .filter((a) => a.key !== GIFT_MESSAGE_KEY && a.value != null)
+      .map((a) => ({ key: a.key, value: a.value as string }));
+    try {
+      const result = await window.Shopify?.actions?.updateCart?.({
+        attributes: value ? [...others, { key: GIFT_MESSAGE_KEY, value }] : others,
+      });
+      setStatus(result?.userErrors?.length ? "error" : "saved");
+    } catch {
+      setStatus("error");
+    }
+  };
+
+  return (
+    <div className="msg cartmsg">
+      <label htmlFor="cart-gift-message">
+        Your gift message{" "}
+        <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional, free)</span>
+      </label>
+      <textarea
+        id="cart-gift-message"
+        maxLength={240}
+        placeholder="Saw this and thought of you…"
+        value={message}
+        onChange={(e) => {
+          setMessage(e.target.value);
+          setStatus("");
+        }}
+        onBlur={() => void save()}
+      />
+      <small aria-live="polite">
+        {status === "saving"
+          ? "Saving…"
+          : status === "saved"
+            ? "Saved. We will write it by hand on the card."
+            : status === "error"
+              ? "Sorry, that did not save. Please try again."
+              : "One message for the whole order, up to 240 characters. We never put prices in the parcel."}
+      </small>
+    </div>
+  );
+}
+
 function CartFooter() {
   const cart = useCart((state) => state.data);
   const pending = useCart((state) => state.pending);
@@ -256,6 +318,7 @@ function CartFooter() {
   return (
     <div className="border-border shrink-0 border-t p-4">
       <div className="flex flex-col gap-3">
+        <GiftMessage />
         <div className="flex items-center justify-between" aria-busy={isPending}>
           <span className="text-on-surface text-sm font-medium">
             Estimated total
