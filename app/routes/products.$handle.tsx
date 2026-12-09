@@ -481,9 +481,15 @@ function VariantOptions({ product }: { product: ProductData }) {
   const location = useLocation();
   const baseParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
 
+  // Single-variant products carry Shopify's placeholder "Title: Default Title" option; hide it.
+  const visibleOptions = options.filter(
+    (option) => !(option.values.length === 1 && option.values[0]?.name === "Default Title"),
+  );
+  if (visibleOptions.length === 0) return null;
+
   return (
     <div className="swatch-buttons space-y-4">
-      {options.map((option) => {
+      {visibleOptions.map((option) => {
         const selectedValue = option.values.find((value) => value.selected)?.name;
         const renderSwatches = hasSwatchData(product, option.name);
         const isColorOption = option.name.toLowerCase().includes("color");
