@@ -166,3 +166,5 @@ footer .fine{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.18);padding
 .ini.big{width:100%;aspect-ratio:4/3;border-radius:6px;background:var(--teal);color:var(--cream);display:grid;place-items:center;font:400 96px var(--serif)}
 .mthumb{width:92px;height:92px;border-radius:50%;object-fit:cover}
 @media(max-width:900px){.mhero{grid-template-columns:1fr;gap:22px}}
+
+.letter .sign .spmark{display:block;height:84px;width:auto;color:#104251;margin:12px 0 4px}

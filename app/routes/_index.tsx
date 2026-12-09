@@ -1,3 +1,4 @@
+import { SpMark } from "~/components/hh/SpMark";
 import { withStorefrontRateLimit } from "@shopify/hydrogen";
 import { Link } from "react-router";
 
@@ -90,7 +91,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               ))}
             </div>
             <p className="sign">
-              With warmth,<b>Sam</b>
+              With warmth,
+              <SpMark className="spmark" />
+              <b>Sam Page</b>
               <span className="srole">Founder, Handsel House</span>
             </p>
           </article>
