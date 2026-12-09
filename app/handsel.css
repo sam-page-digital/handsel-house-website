@@ -168,3 +168,7 @@ footer .fine{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.18);padding
 @media(max-width:900px){.mhero{grid-template-columns:1fr;gap:22px}}
 
 .letter .sign .spmark{display:block;height:84px;width:auto;color:#104251;margin:12px 0 4px}
+.letter .polaroid{position:absolute;top:110px;right:-230px;width:210px;margin:0;background:#fff;padding:12px 12px 10px;box-shadow:0 10px 26px rgba(0,0,0,.18);transform:rotate(4deg)}
+.letter .polaroid img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.letter .polaroid figcaption{font:400 24px/1.2 var(--hand);color:#104251;text-align:center;padding-top:8px}
+@media(max-width:1180px){.letter .polaroid{position:relative;top:auto;right:auto;width:190px;margin:-8px auto 26px;transform:rotate(-3deg)}}

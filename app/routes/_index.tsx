@@ -83,6 +83,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <span className="seal" aria-hidden="true">
               <img src="/img/mono.png" alt="" />
             </span>
+            <figure className="polaroid">
+              <img src="/img/sam/sam-polaroid.jpg" alt="Sam Page, smiling in a wildflower field in a yellow jacket" width={700} height={700} loading="lazy" />
+              <figcaption>Sam, founder</figcaption>
+            </figure>
             <p className="date">A note from us</p>
             <p className="dear">Dear friend,</p>
             <div className="body">
