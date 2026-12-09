@@ -93,7 +93,8 @@ export function CartLineItem({
   // A line the store shows before the server creates it has no server ID to change yet.
   const unconfirmed = line.id.startsWith("optimistic:");
   const optionText = merchandise?.selectedOptions
-    ?.map((option: { name: string; value: string }) => option.value)
+    ?.filter((option: { name: string; value: string }) => option.value !== "Default Title")
+    .map((option: { name: string; value: string }) => option.value)
     .join(" / ");
   const errorId = `cart-line-error-${line.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
