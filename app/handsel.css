@@ -198,3 +198,4 @@ footer .fine{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.18);padding
 .zclose{top:18px;right:18px}.znav{top:50%;margin-top:-24px}.znav.prev{left:18px}.znav.next{right:18px}
 .zcount,.ztip{position:absolute;margin:0;font:600 13px var(--sans);color:var(--muted)}
 .zcount{top:30px;left:24px}.ztip{bottom:18px;left:0;right:0;text-align:center}
+.band .wrapshot{display:block;width:100%;max-width:900px;height:auto;border-radius:6px;margin-top:30px}

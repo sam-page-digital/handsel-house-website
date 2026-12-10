@@ -339,6 +339,14 @@ function sized(url: string, width: number) {
   return `${url}${url.includes("?") ? "&" : "?"}width=${width}`;
 }
 
+/** Shown last in every product gallery: how the gift arrives. */
+const GIFT_BAG_IMAGE = {
+  url: "/img/gift-bag.jpg",
+  altText: "Your gift arrives in a teal Handsel House paper bag, sealed with our sticker",
+  width: 1199,
+  height: 1312,
+};
+
 function ZoomViewer({
   images,
   index,
@@ -423,7 +431,8 @@ function ProductGallery({
   product: ProductData;
   selectedVariant: ProductVariant | null;
 }) {
-  const images = useGalleryImages(product, selectedVariant);
+  const productImages = useGalleryImages(product, selectedVariant);
+  const images = useMemo(() => [...productImages, GIFT_BAG_IMAGE], [productImages]);
   const key = images.map((i) => i.url).join("|");
   const [active, setActive] = useState(0);
 
@@ -811,12 +820,10 @@ function AddToCart({
                   i
                 </button>
                 <span className="tip" role="tooltip" id="wrap-tip">
-                  {giftWrap.image ? (
-                    <img src={sized(giftWrap.image.url, 480)} alt={giftWrap.image.altText ?? ""} loading="lazy" />
-                  ) : null}
+                  <img src="/img/gift-wrap-sm.jpg" alt="Handsel House gift wrap: teal paper bags with tissue, a cotton ribbon and a handwritten note" loading="lazy" />
                   <span>
-                    Hand-wrapped in recyclable paper with a cotton ribbon. Your message is written
-                    on the card by hand.
+                    Packed in our teal paper bag with tissue and a cotton ribbon. Your message is
+                    written on the card by hand.
                   </span>
                 </span>
               </span>
@@ -1125,6 +1132,14 @@ function ProductStorySections({ product, story }: { product: ProductData; story:
               Inside is this story card for the person you are giving to.
             </p>
           </div>
+          <img
+            className="wrapshot"
+            src="/img/gift-wrap.jpg"
+            alt="Handsel House gift wrap: teal paper bags with tissue, a cotton ribbon and a handwritten note"
+            width={1536}
+            height={1024}
+            loading="lazy"
+          />
           <div style={{ marginTop: 30 }}>
             <StoryNote
               open
