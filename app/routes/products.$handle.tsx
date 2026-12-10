@@ -992,7 +992,7 @@ function ProductStorySections({ product, story }: { product: ProductData; story:
       {story.why ? (
         <section className="sec why">
           <div className="wrap">
-            <p className="eyebrow">Why Handsel House stocks this</p>
+            <p className="eyebrow">A note from Sam</p>
             <p>{story.why}</p>
             <Signature />
           </div>
