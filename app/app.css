@@ -1,6 +1,6 @@
 @import "tailwindcss";
 /* Self-hosted web fonts (no Google Fonts request, so no third-party IP transfer). */
-@import "@fontsource/gloock/400.css";
+@import "@fontsource-variable/fraunces/opsz.css";
 @import "@fontsource/open-sans/400.css";
 @import "@fontsource/open-sans/500.css";
 @import "@fontsource/open-sans/600.css";

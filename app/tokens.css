@@ -85,7 +85,7 @@
 
   /* Typography: locked to system-ui for examples. */
   --font-body: "Open Sans", system-ui, sans-serif;
-  --font-heading: Gloock, Georgia, serif;
+  --font-heading: "Fraunces Variable", Georgia, serif;
 
   /* Easing */
   --ease-ui: cubic-bezier(0.16, 1, 0.3, 1);
