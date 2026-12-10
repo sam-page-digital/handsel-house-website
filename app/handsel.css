@@ -172,3 +172,6 @@ footer .fine{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.18);padding
 .letter .polaroid img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
 .letter .polaroid figcaption{font:400 24px/1.2 var(--hand);color:#104251;text-align:center;padding-top:8px}
 @media(max-width:1180px){.letter .polaroid{position:relative;top:auto;right:auto;width:190px;margin:-8px auto 26px;transform:rotate(-3deg)}}
+/* Show whole product photos, never crop them */
+.gal .big,.gcard .ph,.thumbs button{background:#fff}
+.gal .big img,.gcard img,.thumbs img{object-fit:contain}
