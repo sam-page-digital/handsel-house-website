@@ -1,4 +1,3 @@
-import { SpMark } from "~/components/hh/SpMark";
 import { withStorefrontRateLimit } from "@shopify/hydrogen";
 import { Link } from "react-router";
 
@@ -79,14 +78,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <section className="letterbay" aria-label="A letter from Handsel House">
         <div className="wrap">
+          <div className="letterwrap">
           <article className="letter">
-            <span className="seal" aria-hidden="true">
-              <img src="/img/mono.png" alt="" />
-            </span>
-            <figure className="polaroid">
-              <img src="/img/sam/sam-polaroid.jpg" alt="Sam Page, smiling in a wildflower field in a yellow jacket" width={700} height={700} loading="lazy" />
-              <figcaption>Sam, founder</figcaption>
-            </figure>
             <p className="date">A note from us</p>
             <p className="dear">Dear friend,</p>
             <div className="body">
@@ -96,11 +89,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </div>
             <p className="sign">
               With warmth,
-              <SpMark className="spmark" />
               <b>Sam Page</b>
               <span className="srole">Founder, Handsel House</span>
             </p>
           </article>
+            <figure className="polaroid">
+              <img src="/img/sam/sam-polaroid.jpg" alt="Sam Page, smiling, chin resting on his hand" width={700} height={700} loading="lazy" />
+              <figcaption>Sam, founder</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
