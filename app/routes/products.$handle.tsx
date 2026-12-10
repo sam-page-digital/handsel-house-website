@@ -339,6 +339,83 @@ function sized(url: string, width: number) {
   return `${url}${url.includes("?") ? "&" : "?"}width=${width}`;
 }
 
+function ZoomViewer({
+  images,
+  index,
+  onIndex,
+  onClose,
+  title,
+}: {
+  images: Array<{ url: string; altText?: string | null }>;
+  index: number;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+  title: string;
+}) {
+  const [zoomed, setZoomed] = useState(false);
+  const [origin, setOrigin] = useState("50% 50%");
+  const image = images[index] ?? images[0];
+  const go = (d: number) => {
+    setZoomed(false);
+    onIndex((index + d + images.length) % images.length);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && images.length > 1) go(1);
+      if (e.key === "ArrowLeft" && images.length > 1) go(-1);
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  });
+  const track = (e: MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`);
+  };
+  if (!image) return null;
+  return (
+    <div className="zoomview" role="dialog" aria-modal="true" aria-label={`${title} photos`}>
+      <button type="button" className="zclose" onClick={onClose} aria-label="Close">
+        ×
+      </button>
+      <div
+        className={`zstage${zoomed ? " on" : ""}`}
+        onClick={(e) => {
+          track(e);
+          setZoomed((z) => !z);
+        }}
+        onMouseMove={zoomed ? track : undefined}
+      >
+        <img
+          src={sized(image.url, 2400)}
+          alt={image.altText ?? title}
+          style={{ transformOrigin: origin }}
+          draggable={false}
+        />
+      </div>
+      {images.length > 1 ? (
+        <>
+          <button type="button" className="znav prev" onClick={() => go(-1)} aria-label="Previous photo">
+            ‹
+          </button>
+          <button type="button" className="znav next" onClick={() => go(1)} aria-label="Next photo">
+            ›
+          </button>
+          <p className="zcount">
+            {index + 1} of {images.length}
+          </p>
+        </>
+      ) : null}
+      <p className="ztip">{zoomed ? "Move to look around. Click to zoom out." : "Click the photo to zoom in."}</p>
+    </div>
+  );
+}
+
 function ProductGallery({
   product,
   selectedVariant,
@@ -352,12 +429,18 @@ function ProductGallery({
 
   useEffect(() => setActive(0), [key]);
 
+  const [zoomOpen, setZoomOpen] = useState(false);
   const current = images[active] ?? images[0];
   if (!current) return <div className="gal" data-testid="product-gallery" />;
 
   return (
     <div className="gal" data-testid="product-gallery">
-      <div className="big">
+      <button
+        type="button"
+        className="big zoomable"
+        aria-label="Zoom in on this photo"
+        onClick={() => setZoomOpen(true)}
+      >
         <img
           src={sized(current.url, 1200)}
           alt={current.altText ?? product.title}
@@ -367,7 +450,17 @@ function ProductGallery({
           fetchPriority="high"
           data-testid="product-gallery-image"
         />
-      </div>
+        <span className="zoomhint" aria-hidden="true">Click to zoom</span>
+      </button>
+      {zoomOpen ? (
+        <ZoomViewer
+          images={images}
+          index={active}
+          onIndex={setActive}
+          onClose={() => setZoomOpen(false)}
+          title={product.title}
+        />
+      ) : null}
       {images.length > 1 ? (
         <div className="thumbs" role="group" aria-label="Product photos">
           {images.map((image, index) => (

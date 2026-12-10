@@ -186,3 +186,15 @@ footer .fine{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.18);padding
 .letterwrap .polaroid figcaption{font:400 24px/1.2 var(--hand);color:#104251;text-align:center;padding-top:8px}
 @media (max-width:1180px){.letterwrap .polaroid{position:relative;top:auto;right:auto;width:190px;margin:26px auto 0;transform:rotate(-3deg)}}
 .sigmark .signame{font-family:var(--hand);font-weight:400;font-size:46px}
+/* Zoom */
+.gal .big.zoomable{display:block;width:100%;padding:0;border:0;cursor:zoom-in;position:relative}
+.zoomhint{position:absolute;right:12px;bottom:12px;font:600 12px var(--sans);background:rgba(255,255,255,.9);color:var(--teal);padding:6px 10px;border-radius:20px;opacity:0;transition:opacity .2s}
+.gal .big.zoomable:hover .zoomhint,.gal .big.zoomable:focus-visible .zoomhint{opacity:1}
+.zoomview{position:fixed;inset:0;z-index:1000;background:rgba(252,248,242,.98);display:grid;place-items:center}
+.zstage{width:min(92vw,1100px);height:84vh;overflow:hidden;cursor:zoom-in;display:grid;place-items:center}
+.zstage img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .25s ease;user-select:none}
+.zstage.on{cursor:zoom-out}.zstage.on img{transform:scale(2.6)}
+.zclose,.znav{position:absolute;border:0;background:#fff;color:var(--teal);width:48px;height:48px;border-radius:50%;font:400 30px/1 var(--sans);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.zclose{top:18px;right:18px}.znav{top:50%;margin-top:-24px}.znav.prev{left:18px}.znav.next{right:18px}
+.zcount,.ztip{position:absolute;margin:0;font:600 13px var(--sans);color:var(--muted)}
+.zcount{top:30px;left:24px}.ztip{bottom:18px;left:0;right:0;text-align:center}

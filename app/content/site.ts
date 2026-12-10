@@ -37,7 +37,7 @@ export const PRINCIPLES: Array<[string, string]> = [
 
 /** Sam's founder line, used on the note that travels with every gift. */
 export const FOUNDER_NOTE =
-  "I'm Sam, a dad of two and chair of Kingston Giving, our local giving charity. I've always believed the more you give, the more you gain. Most of us already have what we need, so I started Handsel House to find gifts made well, by people who care, that tread softly on the planet.";
+  "I'm Sam. I've always believed the more you give, the more you gain. Most of us already have what we need, so I started Handsel House to find gifts made well, by people who care, that tread softly on the planet.";
 
 export const FOUNDER = {
   name: "Sam Page",
