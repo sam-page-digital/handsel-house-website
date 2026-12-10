@@ -685,12 +685,6 @@ function AddToCart({
   const buttonText = addable ? "Add to basket" : selectedVariant ? "Sold out" : "Select options";
   const [wrap, setWrap] = useState(false);
 
-  // Paper for choosing, deep teal for giving: the page turns to evening as you start to give.
-  useEffect(() => {
-    document.body.classList.toggle("night", wrap);
-    return () => document.body.classList.remove("night");
-  }, [wrap]);
-
   return (
     <>
       <form
