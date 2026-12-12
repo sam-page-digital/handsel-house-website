@@ -336,7 +336,9 @@ function useGalleryImages(product: ProductData, selectedVariant: ProductVariant 
 }
 
 function sized(url: string, width: number) {
-  return `${url}${url.includes("?") ? "&" : "?"}width=${width}`;
+  // Sanity's image CDN takes `w`; Shopify's takes `width`.
+  const param = url.includes("cdn.sanity.io") ? "w" : "width";
+  return `${url}${url.includes("?") ? "&" : "?"}${param}=${width}`;
 }
 
 /** Shown last in every product gallery: how the gift arrives. */
@@ -424,15 +426,32 @@ function ZoomViewer({
   );
 }
 
+/** The maker's own photo, so the brand and its story are in the gallery as well as further down. */
+function makerGalleryImage(maker: ProductStory["maker"]) {
+  if (!maker?.photo) return null;
+  return {
+    url: maker.photo,
+    altText: maker.photoAlt ?? `${maker.name}, the maker`,
+    width: null,
+    height: null,
+  };
+}
+
 function ProductGallery({
   product,
   selectedVariant,
+  maker,
 }: {
   product: ProductData;
   selectedVariant: ProductVariant | null;
+  maker?: ProductStory["maker"];
 }) {
   const productImages = useGalleryImages(product, selectedVariant);
-  const images = useMemo(() => [...productImages, GIFT_BAG_IMAGE], [productImages]);
+  const makerImage = makerGalleryImage(maker);
+  const images = useMemo(
+    () => [...productImages, ...(makerImage ? [makerImage] : []), GIFT_BAG_IMAGE],
+    [productImages, makerImage?.url],
+  );
   const key = images.map((i) => i.url).join("|");
   const [active, setActive] = useState(0);
 
@@ -942,7 +961,7 @@ function ProductPageContent({
         {product.title}
       </nav>
       <div className="pd">
-        <ProductGallery product={product} selectedVariant={selectedVariant} />
+        <ProductGallery product={product} selectedVariant={selectedVariant} maker={story?.maker} />
         <ProductInfo
           product={product}
           story={story}
